@@ -247,7 +247,7 @@ public class WebHookHandler : IWebhookHandler
             };
             subscriptionsLogRepository.Save(auditLog);
 
-            await applicationLogService.AddApplicationLog($"Subscribe webhook: created local subscription record for SubscriptionId {payload.SubscriptionId} with status {subscriptionData.SaasSubscriptionStatus}.").ConfigureAwait(false);
+                await applicationLogService.AddApplicationLog($"Subscribe webhook: created local subscription record for SubscriptionId {payload.SubscriptionId} with status {subscriptionData.SaasSubscriptionStatus}.").ConfigureAwait(false);
         }
         else if (Convert.ToString(oldValue.SubscriptionStatus) != Convert.ToString(subscriptionData.SaasSubscriptionStatus))
         {
@@ -316,6 +316,7 @@ public class WebHookHandler : IWebhookHandler
         var backendUrl = this.applicationConfigRepository.GetValueByName(SubscribeParameterBackendUrlConfigName);
         if (string.IsNullOrWhiteSpace(backendUrl))
         {
+            await this.applicationLogService.AddApplicationLog($"Subscribe webhook: backend URL is not configured. Skipping backend value allocation for SubscriptionId {subscriptionId}.").ConfigureAwait(false);
             return null;
         }
 
