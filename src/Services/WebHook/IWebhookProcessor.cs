@@ -17,5 +17,5 @@ public interface IWebhookProcessor
     /// <param name="details">The details.</param>
     /// <param name="config"></param>
     /// <returns>Processes the Web hook notification</returns>
-    Task ProcessWebhookNotificationAsync(WebhookPayload details, SaaSApiClientConfiguration config);
+    Task ProcessWebhookNotificationAsync(WebhookPayload details, SaaSApiClientConfiguration config, string webhookBearerToken);
 }

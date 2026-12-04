@@ -17,7 +17,7 @@ public interface IWebhookHandler
     /// </summary>
     /// <param name="payload">The payload.</param>
     /// <returns>Subscribed Async</returns>
-    Task SubscribedAsync(WebhookPayload payload);
+    Task SubscribedAsync(WebhookPayload payload, string webhookBearerToken);
 
     /// <summary>
     /// Changes the plan asynchronous.

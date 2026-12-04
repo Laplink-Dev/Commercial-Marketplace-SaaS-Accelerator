@@ -6,6 +6,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -174,7 +175,7 @@ public class WebHookHandler : IWebhookHandler
     /// </summary>
     /// <param name="payload">The payload.</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
-    public async Task SubscribedAsync(WebhookPayload payload)
+    public async Task SubscribedAsync(WebhookPayload payload, string webhookBearerToken)
     {
         var oldValue = subscriptionService.GetSubscriptionsBySubscriptionId(payload.SubscriptionId);
         var subscriptionData = await fulfillApiService.GetSubscriptionByIdAsync(payload.SubscriptionId).ConfigureAwait(false);
@@ -274,10 +275,10 @@ public class WebHookHandler : IWebhookHandler
             await applicationLogService.AddApplicationLog($"Subscribe webhook received for SubscriptionId {payload.SubscriptionId}; subscription already up to date, no action required.").ConfigureAwait(false);
         }
 
-        await this.SaveConfiguredSubscriptionParameterAsync(payload.SubscriptionId, subscriptionData.PlanId).ConfigureAwait(false);
+        await this.SaveConfiguredSubscriptionParameterAsync(payload.SubscriptionId, subscriptionData.PlanId, webhookBearerToken).ConfigureAwait(false);
     }
 
-    private async Task SaveConfiguredSubscriptionParameterAsync(Guid subscriptionId, string planId)
+    private async Task SaveConfiguredSubscriptionParameterAsync(Guid subscriptionId, string planId, string webhookBearerToken)
     {
         var planAttributeIdConfig = this.applicationConfigRepository.GetValueByName(SubscribeParameterPlanAttributeIdConfigName);
         if (!int.TryParse(planAttributeIdConfig, out var configuredPlanAttributeId) || configuredPlanAttributeId <= 0)
@@ -285,7 +286,7 @@ public class WebHookHandler : IWebhookHandler
             return;
         }
 
-        var backendValue = await this.GetBackendValueForSubscriptionAsync(subscriptionId).ConfigureAwait(false);
+        var backendValue = await this.GetBackendValueForSubscriptionAsync(subscriptionId, webhookBearerToken).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(backendValue))
         {
             return;
@@ -311,7 +312,7 @@ public class WebHookHandler : IWebhookHandler
         await this.applicationLogService.AddApplicationLog($"Subscribe webhook: saved backend value for PlanAttributeId {configuredPlanAttributeId} on SubscriptionId {subscriptionId}.").ConfigureAwait(false);
     }
 
-    private async Task<string> GetBackendValueForSubscriptionAsync(Guid subscriptionId)
+    private async Task<string> GetBackendValueForSubscriptionAsync(Guid subscriptionId, string webhookBearerToken)
     {
         var backendUrl = this.applicationConfigRepository.GetValueByName(SubscribeParameterBackendUrlConfigName);
         if (string.IsNullOrWhiteSpace(backendUrl))
@@ -344,6 +345,18 @@ public class WebHookHandler : IWebhookHandler
             using var content = new StringContent(requestJson, Encoding.UTF8, "application/json");
 
             using var httpClient = new HttpClient();
+            if (!string.IsNullOrWhiteSpace(webhookBearerToken))
+            {
+                var bearerToken = webhookBearerToken.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+                    ? webhookBearerToken.Substring("Bearer ".Length).Trim()
+                    : webhookBearerToken.Trim();
+
+                if (!string.IsNullOrWhiteSpace(bearerToken))
+                {
+                    httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
+                }
+            }
+
             var response = await httpClient.PostAsync(backendUrl, content).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {

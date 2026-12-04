@@ -122,6 +122,7 @@ public class AzureWebhookController : ControllerBase
         try
         {
             await this.applicationLogService.AddApplicationLog("The azure Webhook Triggered.").ConfigureAwait(false);
+            var webhookBearerToken = this.HttpContext.Request.Headers["Authorization"].ToString();
 
             var appConfigValueConversion = bool.TryParse(this.applicationConfigService.GetValueByName("ValidateWebhookJwtToken"), out bool appConfigValue);
             
@@ -130,7 +131,7 @@ public class AzureWebhookController : ControllerBase
                 try
                 {
                     await this.applicationLogService.AddApplicationLog("Validating the JWT token.").ConfigureAwait(false);
-                    var token = this.HttpContext.Request.Headers["Authorization"].ToString().Split(' ')[1];
+                    var token = webhookBearerToken.Split(' ')[1];
                     await validateJwtToken.ValidateTokenAsync(token);
                 }
                 catch (Exception e)
@@ -145,7 +146,7 @@ public class AzureWebhookController : ControllerBase
             {
                 var json = JsonSerializer.Serialize(request);
                 await this.applicationLogService.AddApplicationLog("Webhook Serialize Object " + json).ConfigureAwait(false);
-                await this.webhookProcessor.ProcessWebhookNotificationAsync(request, configuration).ConfigureAwait(false);
+                await this.webhookProcessor.ProcessWebhookNotificationAsync(request, configuration, webhookBearerToken).ConfigureAwait(false);
                 return Ok();
             }
             throw new MarketplaceException("Request payload is null.");

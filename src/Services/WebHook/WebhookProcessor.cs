@@ -48,14 +48,14 @@ public class WebhookProcessor : IWebhookProcessor
     /// <param name="payload">The payload.</param>
     /// <param name="config">Current environmental configuration</param>
     /// <returns> Notification.</returns>
-    public async Task ProcessWebhookNotificationAsync(WebhookPayload payload, SaaSApiClientConfiguration config)
+    public async Task ProcessWebhookNotificationAsync(WebhookPayload payload, SaaSApiClientConfiguration config, string webhookBearerToken)
     {
         await _webNotificationService.PushExternalWebNotificationAsync(payload);
 
         switch (payload.Action)
         {
             case WebhookAction.Subscribe:
-                await this.webhookHandler.SubscribedAsync(payload).ConfigureAwait(false);
+                await this.webhookHandler.SubscribedAsync(payload, webhookBearerToken).ConfigureAwait(false);
                 break;
 
             case WebhookAction.Unsubscribe:
