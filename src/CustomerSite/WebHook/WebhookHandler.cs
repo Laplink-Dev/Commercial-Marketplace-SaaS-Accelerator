@@ -6,7 +6,6 @@ using System.ComponentModel.DataAnnotations;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -283,6 +282,7 @@ public class WebHookHandler : IWebhookHandler
         var planAttributeIdConfig = this.applicationConfigRepository.GetValueByName(SubscribeParameterPlanAttributeIdConfigName);
         if (!int.TryParse(planAttributeIdConfig, out var configuredPlanAttributeId) || configuredPlanAttributeId <= 0)
         {
+            await this.applicationLogService.AddApplicationLog($"Subscribe webhook: Plan Attribute ID is not configured. Skipping backend value allocation for SubscriptionId {subscriptionId}.").ConfigureAwait(false);
             return;
         }
 
@@ -347,13 +347,11 @@ public class WebHookHandler : IWebhookHandler
             using var httpClient = new HttpClient();
             if (!string.IsNullOrWhiteSpace(webhookBearerToken))
             {
-                var bearerToken = webhookBearerToken.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
-                    ? webhookBearerToken.Substring("Bearer ".Length).Trim()
-                    : webhookBearerToken.Trim();
-
-                if (!string.IsNullOrWhiteSpace(bearerToken))
+                var bearerToken = webhookBearerToken.Trim();
+                   if (!string.IsNullOrWhiteSpace(bearerToken))
                 {
-                    httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
+                    httpClient.DefaultRequestHeaders.Remove("X-SaaSAuth");
+                    httpClient.DefaultRequestHeaders.TryAddWithoutValidation("X-SaaSAuth", bearerToken);
                 }
             }
 
