@@ -323,6 +323,7 @@ public class WebHookHandler : IWebhookHandler
 
         try
         {
+            var localSubscription = this.subscriptionService.GetSubscriptionsBySubscriptionId(subscriptionId);
             var subscriptionData = await this.fulfillApiService.GetSubscriptionByIdAsync(subscriptionId).ConfigureAwait(false);
             if (subscriptionData == null || subscriptionData.Id == default)
             {
@@ -330,13 +331,20 @@ public class WebHookHandler : IWebhookHandler
                 return null;
             }
 
+            var customerEmail = !string.IsNullOrWhiteSpace(localSubscription?.CustomerEmailAddress)
+                ? localSubscription.CustomerEmailAddress
+                : subscriptionData.Purchaser?.EmailId ?? string.Empty;
+            var customerName = !string.IsNullOrWhiteSpace(localSubscription?.CustomerName)
+                ? localSubscription.CustomerName
+                : subscriptionData.Name ?? subscriptionData.Purchaser?.EmailId ?? string.Empty;
+
             var request = new AllocateSaaSSNRequest
             {
                 OfferId = subscriptionData.OfferId,
                 PlanId = subscriptionData.PlanId,
                 SubscriptionId = subscriptionData.Id.ToString(),
-                Email = subscriptionData.Purchaser?.EmailId ?? string.Empty,
-                User = subscriptionData.Name ?? subscriptionData.Purchaser?.EmailId ?? string.Empty,
+                Email = customerEmail,
+                User = customerName,
                 Quantity = subscriptionData.Quantity,
                 EndDate = subscriptionData.Term?.EndDate.UtcDateTime,
             };
