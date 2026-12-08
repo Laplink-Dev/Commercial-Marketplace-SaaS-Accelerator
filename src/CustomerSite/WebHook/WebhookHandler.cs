@@ -353,6 +353,7 @@ public class WebHookHandler : IWebhookHandler
             using var content = new StringContent(requestJson, Encoding.UTF8, "application/json");
 
             using var httpClient = new HttpClient();
+            httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("LLAM");
             if (!string.IsNullOrWhiteSpace(webhookBearerToken))
             {
                 var bearerToken = webhookBearerToken.Trim();
