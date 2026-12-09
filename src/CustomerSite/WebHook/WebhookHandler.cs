@@ -285,13 +285,7 @@ public class WebHookHandler : IWebhookHandler
             await this.applicationLogService.AddApplicationLog($"Subscribe webhook: Plan Attribute ID is not configured. Skipping backend value allocation for SubscriptionId {subscriptionId}.").ConfigureAwait(false);
             return;
         }
-
-        var backendValue = await this.GetBackendValueForSubscriptionAsync(subscriptionId, webhookBearerToken).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(backendValue?.KeyCode))
-        {
-            await this.applicationLogService.AddApplicationLog($"Subscribe webhook: backend response did not include KeyCode for SubscriptionId {subscriptionId}.").ConfigureAwait(false);
-            return;
-        }
+        var downloadLinkPlanAttributeId = configuredPlanAttributeId + 1;
 
         var plan = this.planRepository.GetById(planId);
         if (plan == null || plan.PlanGuid == default)
@@ -308,10 +302,16 @@ public class WebHookHandler : IWebhookHandler
             return;
         }
 
+        var backendValue = await this.GetBackendValueForSubscriptionAsync(subscriptionId, webhookBearerToken).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(backendValue?.KeyCode))
+        {
+            await this.applicationLogService.AddApplicationLog($"Subscribe webhook: backend response did not include KeyCode for SubscriptionId {subscriptionId}.").ConfigureAwait(false);
+            return;
+        }
+
         keyCodeParameter.Value = backendValue.KeyCode;
 
         var parametersToSave = new List<SubscriptionParametersModel> { keyCodeParameter };
-        var downloadLinkPlanAttributeId = configuredPlanAttributeId + 1;
 
         if (!string.IsNullOrWhiteSpace(backendValue.DownloadLink))
         {
