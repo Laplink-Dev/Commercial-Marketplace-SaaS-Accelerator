@@ -287,8 +287,9 @@ public class WebHookHandler : IWebhookHandler
         }
 
         var backendValue = await this.GetBackendValueForSubscriptionAsync(subscriptionId, webhookBearerToken).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(backendValue))
+        if (string.IsNullOrWhiteSpace(backendValue?.KeyCode))
         {
+            await this.applicationLogService.AddApplicationLog($"Subscribe webhook: backend response did not include KeyCode for SubscriptionId {subscriptionId}.").ConfigureAwait(false);
             return;
         }
 
@@ -300,19 +301,37 @@ public class WebHookHandler : IWebhookHandler
         }
 
         var parameters = this.subscriptionService.GetSubscriptionsParametersById(subscriptionId, plan.PlanGuid);
-        var parameter = parameters?.FirstOrDefault(x => x.PlanAttributeId == configuredPlanAttributeId && string.Equals(x.Type, "input", StringComparison.OrdinalIgnoreCase));
-        if (parameter == null)
+        var keyCodeParameter = parameters?.FirstOrDefault(x => x.PlanAttributeId == configuredPlanAttributeId && string.Equals(x.Type, "input", StringComparison.OrdinalIgnoreCase));
+        if (keyCodeParameter == null)
         {
             await this.applicationLogService.AddApplicationLog($"Subscribe webhook: no enabled input parameter found for PlanAttributeId {configuredPlanAttributeId} on SubscriptionId {subscriptionId}.").ConfigureAwait(false);
             return;
         }
 
-        parameter.Value = backendValue;
-        this.subscriptionService.AddSubscriptionParameters(new List<SubscriptionParametersModel> { parameter }, currentUserId: null);
-        await this.applicationLogService.AddApplicationLog($"Subscribe webhook: saved backend value for PlanAttributeId {configuredPlanAttributeId} on SubscriptionId {subscriptionId}.").ConfigureAwait(false);
+        keyCodeParameter.Value = backendValue.KeyCode;
+
+        var parametersToSave = new List<SubscriptionParametersModel> { keyCodeParameter };
+        var downloadLinkPlanAttributeId = configuredPlanAttributeId + 1;
+
+        if (!string.IsNullOrWhiteSpace(backendValue.DownloadLink))
+        {
+            var downloadLinkParameter = parameters?.FirstOrDefault(x => x.PlanAttributeId == downloadLinkPlanAttributeId && string.Equals(x.Type, "input", StringComparison.OrdinalIgnoreCase));
+            if (downloadLinkParameter != null)
+            {
+                downloadLinkParameter.Value = backendValue.DownloadLink;
+                parametersToSave.Add(downloadLinkParameter);
+            }
+            else
+            {
+                await this.applicationLogService.AddApplicationLog($"Subscribe webhook: no enabled input parameter found for PlanAttributeId {downloadLinkPlanAttributeId} on SubscriptionId {subscriptionId}; DownloadLink was not persisted.").ConfigureAwait(false);
+            }
+        }
+
+        this.subscriptionService.AddSubscriptionParameters(parametersToSave, currentUserId: null);
+        await this.applicationLogService.AddApplicationLog($"Subscribe webhook: saved backend values for PlanAttributeId {configuredPlanAttributeId}{(parametersToSave.Count > 1 ? $" and {downloadLinkPlanAttributeId}" : string.Empty)} on SubscriptionId {subscriptionId}.").ConfigureAwait(false);
     }
 
-    private async Task<string> GetBackendValueForSubscriptionAsync(Guid subscriptionId, string webhookBearerToken)
+    private async Task<AllocateSaaSSNResponse> GetBackendValueForSubscriptionAsync(Guid subscriptionId, string webhookBearerToken)
     {
         var backendUrl = this.applicationConfigRepository.GetValueByName(SubscribeParameterBackendUrlConfigName);
         if (string.IsNullOrWhiteSpace(backendUrl))
@@ -381,10 +400,7 @@ public class WebHookHandler : IWebhookHandler
             if (trimmedResponse.StartsWith("{", StringComparison.Ordinal))
             {
                 var backendResponse = JsonSerializer.Deserialize<AllocateSaaSSNResponse>(trimmedResponse);
-                if (!string.IsNullOrWhiteSpace(backendResponse?.KeyCode))
-                {
-                    return backendResponse.KeyCode;
-                }
+                return backendResponse;
             }
 
             return null;
@@ -427,6 +443,10 @@ public class WebHookHandler : IWebhookHandler
     private class AllocateSaaSSNResponse
     {
         public string KeyCode { get; set; }
+
+#nullable enable
+        public string? DownloadLink { get; set; }
+#nullable restore
     }
 
     /// <summary>
