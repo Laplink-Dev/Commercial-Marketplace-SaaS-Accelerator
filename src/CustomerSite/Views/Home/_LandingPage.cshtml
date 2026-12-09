@@ -176,7 +176,19 @@
                                     @if (Model.SubscriptionParameters[i].Type.ToLower() == "input")
                                     {
                                         <dd class="col-sm-9 p-2 p10  @Model.SubscriptionParameters[i].Type">
-                                            @Html.DisplayFor(model => model.SubscriptionParameters[i].Value)
+                                            @{
+                                                var parameterValue = Model.SubscriptionParameters[i].Value;
+                                                var isUrl = Uri.TryCreate(parameterValue, UriKind.Absolute, out Uri parameterUri)
+                                                    && (parameterUri.Scheme == Uri.UriSchemeHttp || parameterUri.Scheme == Uri.UriSchemeHttps);
+                                            }
+                                            @if (isUrl)
+                                            {
+                                                <a href="@parameterValue" target="_blank" rel="noopener noreferrer">@parameterValue</a>
+                                            }
+                                            else
+                                            {
+                                                @Html.DisplayFor(model => model.SubscriptionParameters[i].Value)
+                                            }
                                             @Html.HiddenFor(model => model.SubscriptionParameters[i].Value)
                                         </dd>
                                     }
